@@ -760,17 +760,24 @@ p {
 /* Google Reviews Grid */
 .reviews-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 30px;
-  margin-top: 40px;
+  grid-template-columns: repeat(2, minmax(0, 544px));
+  gap: 36px;
+  justify-content: center;
+  width: 100%;
+  max-width: 1125px;
+  margin: 40px auto 0;
 }
 
 .review-card {
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  padding: 32px;
+  padding: clamp(24px, 3vw, 40px);
+  min-height: 344px;
   box-shadow: var(--shadow-subtle);
   position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
 }
 
 .stars {
@@ -782,7 +789,7 @@ p {
 
 .review-text {
   font-style: italic;
-  font-size: 0.95rem;
+  font-size: clamp(1rem, 1.15vw, 1.15rem);
   color: var(--text-secondary);
   line-height: 1.7;
   margin-bottom: 20px;
@@ -1667,6 +1674,10 @@ p {
   .services-grid,
   .reviews-grid {
     grid-template-columns: 1fr;
+  }
+
+  .review-card {
+    min-height: 0;
   }
 
   .stats-banner {

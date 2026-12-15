@@ -4,7 +4,7 @@
 
 The public pages are static HTML. The previous form collected an optional event date and showed a success message in the browser; it did not store appointment dates or times and did not connect to a calendar.
 
-The new form selects an atelier or mobile fitting, requests live appointment availability, and confirms a selected 60-minute slot through the PHP endpoint at `/api/calendar.php`. The endpoint checks Google Calendar again before inserting a private event. A private SQLite database outside the website document root serializes bookings made through the site and makes retries idempotent. Availability is refreshed when a date is selected and every 60 seconds while the booking page is open.
+The new form selects an atelier or mobile fitting, lets the client choose their time zone, shows live availability in that zone, and confirms a selected 60-minute slot through the PHP endpoint at `/api/calendar.php`. Appointment hours and calendar events remain authoritative in `Australia/Brisbane`; the selected slot is converted to the corresponding Brisbane date before it is revalidated and booked. The endpoint checks Google Calendar again before inserting a private event. A private SQLite database outside the website document root serializes bookings made through the site and makes retries idempotent. Availability is refreshed when a date is selected and every 60 seconds while the booking page is open.
 
 Google credentials and OAuth tokens are only read or written by PHP on the server. No calendar credentials or access tokens are included in browser code.
 

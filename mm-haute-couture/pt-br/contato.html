@@ -267,17 +267,27 @@
                 </div>
               </div>
 
-              <div class="form-group">
-                <label for="appointment-date" class="form-label">Data do Atendimento *</label>
-                <input type="date" id="appointment-date" class="form-input" required />
-                <button type="button" class="btn-pill-gold availability-refresh" id="refresh-availability">
-                  Atualizar horários disponíveis
-                </button>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="appointment-timezone" class="form-label">Seu fuso horário *</label>
+                  <select id="appointment-timezone" class="form-select" required
+                    aria-describedby="appointment-timezone-note"></select>
+                  <p class="booking-note" id="appointment-timezone-note">
+                    As datas e os horários serão exibidos neste fuso horário.
+                  </p>
+                </div>
+                <div class="form-group">
+                  <label for="appointment-date" class="form-label">Data do Atendimento *</label>
+                  <input type="date" id="appointment-date" class="form-input" required />
+                  <button type="button" class="btn-pill-gold availability-refresh" id="refresh-availability">
+                    Atualizar horários disponíveis
+                  </button>
+                </div>
               </div>
               <fieldset class="appointment-slots-group">
-                <legend class="form-label">Horários Disponíveis * (horário de Brisbane)</legend>
+                <legend class="form-label">Horários Disponíveis * <span id="appointment-timezone-display"></span></legend>
                 <div id="appointment-slots" class="appointment-slots" role="group"
-                  aria-label="Horários disponíveis"></div>
+                  aria-label="Horários disponíveis no fuso selecionado"></div>
               </fieldset>
               <p id="booking-status" class="booking-status" role="status" aria-live="polite"></p>
 

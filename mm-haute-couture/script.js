@@ -105,6 +105,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (bookingForm) {
     const apiUrl = bookingForm.dataset.bookingApi;
     const appointmentDate = document.getElementById('appointment-date');
+    const appointmentTimezone = document.getElementById('appointment-timezone');
+    const appointmentTimezoneDisplay = document.getElementById('appointment-timezone-display');
     const slotContainer = document.getElementById('appointment-slots');
     const bookingStatus = document.getElementById('booking-status');
     const submitButton = bookingForm.querySelector('.booking-submit');
@@ -114,30 +116,80 @@ document.addEventListener('DOMContentLoaded', () => {
     const confirmationMessage = document.getElementById('booking-confirmation-message');
     const isPortuguese = document.documentElement.lang.toLowerCase().startsWith('pt');
     const bookingText = isPortuguese ? {
-      selectDate: 'Selecione uma data para consultar a disponibilidade.',
+      selectDate: 'Selecione uma data no seu fuso horário para consultar a disponibilidade.',
       loading: 'Consultando a agenda do atelier...',
-      empty: 'Não há horários disponíveis nesta data. Escolha outro dia.',
+      empty: 'Não há horários disponíveis nesta data e fuso horário. Escolha outro dia.',
+      outOfRange: 'Escolha uma data dentro do período disponível para agendamento.',
       loadError: 'Não foi possível consultar os horários. Tente novamente.',
       selectTime: 'Selecione um horário disponível para continuar.',
-      selected: 'Horário selecionado. Preencha seus dados e confirme o agendamento.',
+      selected: 'Horário local selecionado. Preencha seus dados e confirme o agendamento.',
       submitting: 'Confirmando seu horário na agenda...',
       success: 'Seu atendimento foi confirmado na agenda do atelier.',
       unavailable: 'O agendamento online ainda não está configurado ou está temporariamente indisponível. Entre em contato com o atelier.',
       conflict: 'Esse horário acabou de ser reservado. Atualize os horários disponíveis e escolha outro.',
       submitError: 'Não foi possível confirmar o agendamento. Nenhuma confirmação foi emitida. Tente novamente ou entre em contato com o atelier.'
     } : {
-      selectDate: 'Choose a date to check appointment availability.',
+      selectDate: 'Choose a date in your time zone to check appointment availability.',
       loading: 'Checking the atelier calendar...',
-      empty: 'No appointment times are available on this date. Please choose another day.',
+      empty: 'No appointment times are available on this date and time zone. Please choose another day.',
+      outOfRange: 'Choose a date within the available booking window.',
       loadError: 'Could not load appointment times. Please try again.',
       selectTime: 'Choose an available appointment time to continue.',
-      selected: 'Time selected. Complete your details and confirm your appointment.',
+      selected: 'Local appointment time selected. Complete your details and confirm your appointment.',
       submitting: 'Confirming your appointment in the atelier calendar...',
       success: 'Your fitting has been confirmed in the atelier calendar.',
       unavailable: 'Online booking is not configured yet or is temporarily unavailable. Please contact the atelier.',
       conflict: 'That time was just booked. Refresh availability and choose another time.',
       submitError: 'The appointment could not be confirmed. No confirmation was issued. Please try again or contact the atelier.'
     };
+
+    const fallbackTimeZones = [
+      'Africa/Johannesburg', 'America/Argentina/Buenos_Aires', 'America/Bogota',
+      'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Mexico_City',
+      'America/New_York', 'America/Sao_Paulo', 'America/Toronto', 'America/Vancouver',
+      'Asia/Dubai', 'Asia/Hong_Kong', 'Asia/Kolkata', 'Asia/Seoul', 'Asia/Shanghai',
+      'Asia/Singapore', 'Asia/Tokyo', 'Australia/Adelaide', 'Australia/Brisbane',
+      'Australia/Darwin', 'Australia/Perth', 'Australia/Sydney', 'Europe/Berlin',
+      'Europe/London', 'Europe/Madrid', 'Europe/Paris', 'Europe/Rome', 'Pacific/Auckland',
+      'Pacific/Honolulu', 'UTC'
+    ];
+    const detectedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Australia/Brisbane';
+    const availableTimeZones = typeof Intl.supportedValuesOf === 'function'
+      ? Intl.supportedValuesOf('timeZone')
+      : fallbackTimeZones;
+    const timeZones = Array.from(new Set([...availableTimeZones, detectedTimeZone, 'UTC']))
+      .sort((first, second) => first.localeCompare(second));
+
+    timeZones.forEach(timeZone => {
+      const option = document.createElement('option');
+      option.value = timeZone;
+      option.textContent = timeZone.replace(/_/g, ' ');
+      appointmentTimezone?.append(option);
+    });
+
+    if (appointmentTimezone) {
+      appointmentTimezone.value = detectedTimeZone;
+      const selectedTimeZoneOption = appointmentTimezone.selectedOptions[0];
+      if (selectedTimeZoneOption) selectedTimeZoneOption.defaultSelected = true;
+    }
+
+    const getDateInTimeZone = (date, timeZone) => {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(date);
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      return `${values.year}-${values.month}-${values.day}`;
+    };
+
+    const addCalendarDays = (date, days) => {
+      const result = new Date(`${date}T00:00:00Z`);
+      result.setUTCDate(result.getUTCDate() + days);
+      return getDateInTimeZone(result, 'UTC');
+    };
+
     let csrfToken = '';
     let selectedSlotStart = '';
     let submitting = false;
@@ -173,7 +225,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const loadAvailability = async () => {
       const date = appointmentDate?.value;
-      if (!date || !slotContainer || !apiUrl) {
+      const timeZone = appointmentTimezone?.value;
+      if (!date || !timeZone || !slotContainer || !apiUrl) {
         selectedSlotStart = '';
         checkingAvailability = false;
         slotContainer?.replaceChildren();
@@ -193,22 +246,46 @@ document.addEventListener('DOMContentLoaded', () => {
       setBookingStatus(bookingText.loading, 'loading');
 
       try {
-        const url = new URL(apiUrl, window.location.href);
-        url.searchParams.set('action', 'availability');
-        url.searchParams.set('date', date);
-        const response = await fetch(url, {
-          method: 'GET',
-          credentials: 'same-origin',
-          cache: 'no-store',
-          signal: availabilityController.signal
-        });
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.error || 'availability_failed');
+        const brisbaneToday = getDateInTimeZone(new Date(), 'Australia/Brisbane');
+        const brisbaneDates = [date, addCalendarDays(date, 1)]
+          .filter(brisbaneDate => brisbaneDate >= brisbaneToday);
+        const availabilityResults = await Promise.all(brisbaneDates.map(async brisbaneDate => {
+          const url = new URL(apiUrl, window.location.href);
+          url.searchParams.set('action', 'availability');
+          url.searchParams.set('date', brisbaneDate);
+          const response = await fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal: availabilityController.signal
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            if (result.error === 'date_out_of_range') {
+              return { outOfRange: true, slots: [] };
+            }
+            throw new Error(result.error || 'availability_failed');
+          }
+          return { outOfRange: false, slots: result.slots };
+        }));
+
+        if (availabilityResults.length > 0 && availabilityResults.every(result => result.outOfRange)) {
+          throw new Error('date_out_of_range');
         }
 
+        const timeFormatter = new Intl.DateTimeFormat(isPortuguese ? 'pt-BR' : 'en-AU', {
+          timeZone,
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZoneName: 'short'
+        });
+        const slots = availabilityResults
+          .flatMap(result => result.slots)
+          .filter(slot => getDateInTimeZone(new Date(slot.start), timeZone) === date)
+          .sort((first, second) => new Date(first.start) - new Date(second.start));
+
         let selectionAvailable = false;
-        result.slots.forEach((slot, index) => {
+        slots.forEach((slot, index) => {
           const label = document.createElement('label');
           label.className = 'appointment-slot';
           const input = document.createElement('input');
@@ -219,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
           input.checked = slot.start === previousSelection;
           if (input.checked) selectionAvailable = true;
           const text = document.createElement('span');
-          text.textContent = slot.label;
+          text.textContent = timeFormatter.format(new Date(slot.start));
           label.append(input, text);
           slotContainer.append(label);
         });
@@ -228,7 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!selectionAvailable) idempotencyKey = '';
         checkingAvailability = false;
         updateSubmitButton();
-        if (result.slots.length === 0) {
+        if (slots.length === 0) {
           setBookingStatus(bookingText.empty, 'notice');
         } else if (selectionAvailable) {
           setBookingStatus(bookingText.selected, 'notice');
@@ -240,6 +317,10 @@ document.addEventListener('DOMContentLoaded', () => {
         selectedSlotStart = '';
         checkingAvailability = false;
         updateSubmitButton();
+        if (error.message === 'date_out_of_range') {
+          setBookingStatus(bookingText.outOfRange, 'notice');
+          return;
+        }
         setBookingStatus(error.message === 'booking_not_configured' ||
           error.message === 'calendar_not_connected' ||
           error.message === 'configuration_required'
@@ -256,21 +337,24 @@ document.addEventListener('DOMContentLoaded', () => {
       updateSubmitButton();
     };
 
-    const getTodayInBrisbane = () => {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Australia/Brisbane',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).formatToParts(new Date());
-      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-      return `${values.year}-${values.month}-${values.day}`;
+    const updateTimeZonePresentation = () => {
+      const timeZone = appointmentTimezone?.value || 'Australia/Brisbane';
+      if (appointmentTimezoneDisplay) appointmentTimezoneDisplay.textContent = `(${timeZone})`;
+      if (appointmentDate) appointmentDate.min = getDateInTimeZone(new Date(), timeZone);
     };
 
     if (appointmentDate) {
-      appointmentDate.min = getTodayInBrisbane();
+      updateTimeZonePresentation();
       appointmentDate.addEventListener('change', loadAvailability);
     }
+
+    appointmentTimezone?.addEventListener('change', () => {
+      updateTimeZonePresentation();
+      if (appointmentDate?.value && appointmentDate.value < appointmentDate.min) {
+        appointmentDate.value = '';
+      }
+      loadAvailability();
+    });
 
     refreshAvailabilityButton?.addEventListener('click', loadAvailability);
     bookingForm.querySelectorAll('input[name="fitting-mode"]').forEach(input => {
@@ -354,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
             phone,
             service,
             mode,
-            date: appointmentDate.value,
+            date: getDateInTimeZone(new Date(selectedSlotStart), 'Australia/Brisbane'),
             slotStart: selectedSlotStart,
             eventDate: document.getElementById('event-date')?.value || '',
             address: fittingAddress?.value.trim() || '',
@@ -384,6 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
           document.body.style.overflow = 'hidden';
         }
         bookingForm.reset();
+        updateTimeZonePresentation();
         selectedSlotStart = '';
         idempotencyKey = '';
         csrfToken = result.csrfToken || csrfToken;

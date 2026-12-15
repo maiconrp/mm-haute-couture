@@ -289,7 +289,7 @@ function getAvailableSlots(string $date, ?SQLite3 $database = null): array
         return [];
     }
 
-    $durationMinutes = max(5, min(480, (int) envValue('BOOKING_SLOT_MINUTES', '30')));
+    $durationMinutes = max(5, min(480, (int) envValue('BOOKING_SLOT_MINUTES', '60')));
     $bufferMinutes = max(0, min(240, (int) envValue('BOOKING_BUFFER_MINUTES', '0')));
     $windows = [];
     foreach ($daySchedule as $window) {
@@ -352,7 +352,10 @@ function getAvailableSlots(string $date, ?SQLite3 $database = null): array
 
 function businessHours(): array
 {
-    $raw = envValue('BOOKING_BUSINESS_HOURS');
+    $raw = envValue(
+        'BOOKING_BUSINESS_HOURS',
+        '{"1":[["09:00","17:00"]],"2":[["09:00","17:00"]],"3":[["09:00","17:00"]],"4":[["09:00","17:00"]],"5":[["09:00","17:00"]]}'
+    );
     $schedule = json_decode($raw, true);
     if (!is_array($schedule) || $schedule === []) {
         throw new ApiException('booking_not_configured', 'Online booking is not available yet. Please contact the atelier to arrange your fitting.', 503);

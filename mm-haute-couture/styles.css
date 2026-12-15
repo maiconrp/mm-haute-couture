@@ -2301,11 +2301,11 @@ p {
   transform: scale(1.15);
 }
 
-.event-feature-image {
+.before-after-box .event-feature-image {
   width: 100%;
   height: 750px;
   object-fit: cover;
-  object-position: center 30%;
+  object-position: center 20%;
 }
 
 .runway-look-label {
@@ -2375,7 +2375,7 @@ p {
 .event-moment-family img {
   aspect-ratio: 4176 / 1966;
   object-fit: cover;
-  object-position: center 38%;
+  object-position: center 15%;
 }
 
 .event-moment:hover img {
@@ -2493,7 +2493,7 @@ p {
     grid-row: auto;
   }
 
-  .event-feature-image {
+  .before-after-box .event-feature-image {
     height: min(110vw, 620px);
   }
 

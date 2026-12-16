@@ -2375,7 +2375,7 @@ p {
 .event-moment-family img {
   aspect-ratio: 4176 / 1966;
   object-fit: cover;
-  object-position: center 15%;
+  object-position: center top;
 }
 
 .event-moment:hover img {
